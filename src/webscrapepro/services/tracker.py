@@ -96,15 +96,19 @@ class TrackingService:
 
             for product in products:
                 result.attempted += 1
-                adapter_key = product.site.adapter_name
+                adapter_key = (product.site.adapter_name, product.site_id)
                 if adapter_key not in adapters_cache:
                     adapters_cache[adapter_key] = create_adapter(
-                        adapter_name=adapter_key,
+                        adapter_name=product.site.adapter_name,
                         rate_limiter=self.rate_limiter,
                         user_agent_pool=self.user_agent_pool,
                         timeout=self.settings.request_timeout,
                         max_retries=self.settings.max_retries,
                         client_type=self.client_type,
+                        min_delay_seconds=max(
+                            self.settings.min_delay_seconds,
+                            product.site.min_delay_seconds,
+                        ),
                     )
                 adapter = adapters_cache[adapter_key]
 

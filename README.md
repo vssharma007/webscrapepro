@@ -99,6 +99,7 @@ All commands support global flags:
 - `--verbose` / `-v`: Enable `DEBUG` logging
 - `--quiet` / `-q`: Suppress `INFO` logs (`WARNING+` only)
 - `--db-url`: Override SQLAlchemy database URL
+- `--log-file`: Write structured logs to a file
 
 | Command | Description | Example |
 | :--- | :--- | :--- |
@@ -109,8 +110,9 @@ All commands support global flags:
 | `show-history` | Show product price summary or product time series | `webscrapepro show-history --product-id 1 --days 30` |
 | `set-alert` | Configure price threshold alert for a product | `webscrapepro set-alert -p 1 -t 305.00 -e you@example.com --atl` |
 | `export-csv` | Export tracked price history to CSV | `webscrapepro export-csv -o reports/price_history.csv` |
-| `analyze` | Generate Matplotlib/Seaborn trend report PNGs | `webscrapepro analyze --product-id 1` |
+| `analyze` | Generate Matplotlib/Seaborn PNG charts & `trend_analysis_report.md` | `webscrapepro analyze --product-id 1` |
 | `send-digest` | Send or preview HTML daily price digest email | `webscrapepro send-digest --email you@example.com` |
+| `set-schedule` | Configure per-site scrape interval and politeness delay | `webscrapepro set-schedule --site techmart --interval 30 --delay 1.5` |
 | `run-scheduler` | Start APScheduler jobs with missed-job recovery | `webscrapepro run-scheduler --duration 10` |
 
 ---
@@ -127,7 +129,8 @@ The dashboard includes:
 - Interactive Altair price history line charts with **7-day MA**, **30-day MA**, and **alert threshold** overlays
 - Full tracked-product metrics table with velocity and All-Time Low badges
 - One-click **Export Price History CSV** button
-- **Alerts Panel** to create thresholds and trigger HTML alert evaluation
+- **Alerts Panel** to create, toggle active/inactive, delete thresholds, and trigger HTML alert evaluation
+- **Site Schedules & Politeness Delays** panel to configure per-site intervals and minimum request delays
 - **Scheduler & Scrape Job Logs** table
 
 ---

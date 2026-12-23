@@ -177,6 +177,9 @@ def test_httpx_client_with_local_mock_server(tmp_path: Path, fast_rate_limiter) 
         assert data.name == "Sony WH-1000XM5 Wireless Headphones"
         assert data.price == 298.00
 
+        with pytest.raises(HTTPNotFoundError):
+            adapter.extract_product_data(f"{base_url}/techmart/does-not-exist.html")
+
 
 def test_registry_and_url_inference() -> None:
     assert infer_adapter_from_url("https://www.techmart.example/item") == "techmart"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from pathlib import Path
 from statistics import mean
 from typing import Sequence
 
@@ -158,3 +159,41 @@ def analyze_price_series(
         trend_direction=direction,
         last_scraped_at=latest.scraped_at,
     )
+
+
+def generate_trend_report_markdown(
+    summaries: Sequence[ProductTrendSummary],
+    output_path: Path,
+) -> Path:
+    """Write a structured Markdown price trend report with moving averages, ATL/ATH, and velocity."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    valid = [s for s in summaries if s.current_price is not None]
+    atl_count = sum(1 for s in valid if s.is_at_all_time_low)
+    falling_count = sum(1 for s in valid if s.trend_direction == "falling")
+    rising_count = sum(1 for s in valid if s.trend_direction == "rising")
+    stable_count = sum(1 for s in valid if s.trend_direction == "stable")
+
+    lines = [
+        "# WebScrapePro Price Trend Analysis Report",
+        "",
+        f"- **Tracked Products with Price Data**: {len(valid)} / {len(summaries)}",
+        f"- **Currently at All-Time Low**: {atl_count}",
+        f"- **Trend Breakdown**: {falling_count} falling, {rising_count} rising, {stable_count} stable",
+        "",
+        "## Product Metrics Summary",
+        "",
+        "| ID | Product | Site | Current | 7d MA | 30d MA | All-Time Low | All-Time High | Velocity (%/wk) | Trend |",
+        "| ---: | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |",
+    ]
+    for s in sorted(valid, key=lambda item: item.price_velocity_pct_per_week):
+        atl_mark = " (ATL)" if s.is_at_all_time_low else ""
+        lines.append(
+            f"| {s.product_id} | {s.product_name} | {s.site_name} | "
+            f"{s.currency} {s.current_price:,.2f}{atl_mark} | "
+            f"{s.ma_7d:,.2f} | {s.ma_30d:,.2f} | "
+            f"{s.all_time_low:,.2f} | {s.all_time_high:,.2f} | "
+            f"{s.price_velocity_pct_per_week:+.2f}% | {s.trend_direction} |"
+        )
+
+    output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return output_path

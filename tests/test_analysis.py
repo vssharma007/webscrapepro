@@ -7,7 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from webscrapepro.analysis.metrics import analyze_price_series, compute_moving_average_series
+from webscrapepro.analysis.metrics import (
+    analyze_price_series,
+    compute_moving_average_series,
+    generate_trend_report_markdown,
+)
 from webscrapepro.analysis.visualization import (
     generate_category_discount_chart,
     generate_overview_dashboard_chart,
@@ -79,3 +83,9 @@ def test_rising_velocity_and_charts(tmp_path: Path) -> None:
     for path in (p_chart, o_chart, d_chart):
         assert path.exists()
         assert path.stat().st_size > 1000
+
+    report_md = generate_trend_report_markdown([summary], tmp_path / "report.md")
+    text = report_md.read_text(encoding="utf-8")
+    assert "WebScrapePro Price Trend Analysis Report" in text
+    assert "SSD 2TB" in text
+    assert "+15.00%" in text

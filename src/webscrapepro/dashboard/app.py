@@ -60,6 +60,7 @@ def main() -> None:
 
         if not products:
             st.warning("No products tracked yet. Click 'Seed / Refresh 24-Product Demo' in the sidebar to begin.")
+            engine.dispose()
             return
 
         summaries = []
@@ -218,6 +219,61 @@ def main() -> None:
                 else:
                     st.info("No active alert thresholds were crossed.")
 
+            if all_alerts:
+                manage_col1, manage_col2, manage_col3 = st.columns([2, 1, 1])
+                alert_choices = {f"#{a.id} — {a.product.name} (${a.target_price:.2f})": a for a in all_alerts}
+                selected_alert_label = manage_col1.selectbox(
+                    "Manage Alert", list(alert_choices.keys()), label_visibility="collapsed"
+                )
+                chosen_alert = alert_choices[selected_alert_label]
+                if manage_col2.button("Toggle Active", width="stretch"):
+                    repo.update_alert(chosen_alert.id, is_active=not chosen_alert.is_active)
+                    st.rerun()
+                if manage_col3.button("Delete Alert", width="stretch"):
+                    repo.delete_alert(chosen_alert.id)
+                    st.rerun()
+
+        # Per-Site Scheduler Configuration
+        st.subheader("Site Schedules & Politeness Delays")
+        site_list = repo.list_sites()
+        if site_list:
+            sched_df = pd.DataFrame(
+                [
+                    {
+                        "Site": s.name,
+                        "Adapter": s.adapter_name,
+                        "Interval (min)": s.scrape_interval_minutes,
+                        "Min Delay (s)": s.min_delay_seconds,
+                        "Active": s.is_active,
+                        "Last Scraped": s.last_scraped_at.isoformat() if s.last_scraped_at else "Never",
+                    }
+                    for s in site_list
+                ]
+            )
+            st.dataframe(sched_df, width="stretch", hide_index=True)
+
+            with st.form("site_schedule_form"):
+                sc1, sc2, sc3, sc4 = st.columns([1.2, 1, 1, 1])
+                site_names = [s.name for s in site_list]
+                sel_site_name = sc1.selectbox("Site", site_names)
+                sel_site_obj = next(s for s in site_list if s.name == sel_site_name)
+                new_interval = sc2.number_input(
+                    "Interval (minutes)", min_value=1, value=int(sel_site_obj.scrape_interval_minutes), step=5
+                )
+                new_delay = sc3.number_input(
+                    "Min Delay (seconds)", min_value=1.0, value=float(sel_site_obj.min_delay_seconds), step=0.5
+                )
+                new_active = sc4.checkbox("Active", value=bool(sel_site_obj.is_active))
+                if st.form_submit_button("Update Site Schedule"):
+                    repo.update_site_schedule(
+                        site_name=sel_site_name,
+                        interval_minutes=int(new_interval),
+                        min_delay_seconds=float(new_delay),
+                        is_active=bool(new_active),
+                    )
+                    st.success(f"Updated schedule for {sel_site_name}.")
+                    st.rerun()
+
         # Job & Notification Logs
         st.subheader("Recent Scheduler & Scrape Job Logs")
         job_logs = repo.list_job_logs(limit=15)
@@ -240,6 +296,8 @@ def main() -> None:
                 width="stretch",
                 hide_index=True,
             )
+
+    engine.dispose()
 
 
 if __name__ == "__main__":

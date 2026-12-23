@@ -36,6 +36,7 @@ def create_adapter(
     timeout: float = 10.0,
     max_retries: int = 3,
     client_type: str = "requests",
+    min_delay_seconds: float | None = None,
 ) -> BaseScraper:
     """Instantiate a configured site adapter."""
     cls = get_adapter_class(adapter_name)
@@ -45,6 +46,7 @@ def create_adapter(
         timeout=timeout,
         max_retries=max_retries,
         client_type=client_type,  # type: ignore[arg-type]
+        min_delay_seconds=min_delay_seconds,
     )
 
 

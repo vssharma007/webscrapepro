@@ -73,10 +73,24 @@ class PriceTrackerRepository:
         return list(self.session.scalars(stmt).all())
 
     def update_site_interval(self, site_name: str, interval_minutes: int) -> Site | None:
+        return self.update_site_schedule(site_name=site_name, interval_minutes=interval_minutes)
+
+    def update_site_schedule(
+        self,
+        site_name: str,
+        interval_minutes: int | None = None,
+        min_delay_seconds: float | None = None,
+        is_active: bool | None = None,
+    ) -> Site | None:
         site = self.get_site_by_name(site_name)
         if site is None:
             return None
-        site.scrape_interval_minutes = max(1, interval_minutes)
+        if interval_minutes is not None:
+            site.scrape_interval_minutes = max(1, int(interval_minutes))
+        if min_delay_seconds is not None:
+            site.min_delay_seconds = max(1.0, float(min_delay_seconds))
+        if is_active is not None:
+            site.is_active = is_active
         self.session.flush()
         return site
 

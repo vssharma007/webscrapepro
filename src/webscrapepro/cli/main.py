@@ -15,7 +15,7 @@ from rich.table import Table
 
 from webscrapepro.alerts.emailer import EmailNotifier
 from webscrapepro.alerts.engine import AlertEngine
-from webscrapepro.analysis.metrics import analyze_price_series
+from webscrapepro.analysis.metrics import analyze_price_series, generate_trend_report_markdown
 from webscrapepro.analysis.visualization import (
     generate_category_discount_chart,
     generate_overview_dashboard_chart,
@@ -59,6 +59,7 @@ def main_callback(
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable DEBUG logging."),
     quiet: bool = typer.Option(False, "--quiet", "-q", help="Only log WARNING and above."),
     db_url: Optional[str] = typer.Option(None, "--db-url", help="Override SQLAlchemy database URL."),
+    log_file: Optional[Path] = typer.Option(None, "--log-file", help="Optional log output file path."),
 ) -> None:
     """Configure logging verbosity and database connection for all commands."""
     settings = load_settings()
@@ -66,8 +67,10 @@ def main_callback(
         settings = replace(settings, db_url=db_url)
     level = "DEBUG" if verbose else ("WARNING" if quiet else settings.log_level)
     settings = replace(settings, log_level=level)
-    configure_logging(level=level)
-    ctx.obj = _CLIContext(settings)
+    configure_logging(level=level, log_file=log_file)
+    cli_ctx = _CLIContext(settings)
+    ctx.obj = cli_ctx
+    ctx.call_on_close(cli_ctx.engine.dispose)
 
 
 @app.command("init-db")
@@ -362,10 +365,13 @@ def cmd_analyze(
 
     overview_path = reports_dir / "overview_trends.png"
     deals_path = reports_dir / "best_atl_deals.png"
+    report_path = reports_dir / "trend_analysis_report.md"
     generate_overview_dashboard_chart(summaries, overview_path)
     generate_category_discount_chart(summaries, deals_path)
+    generate_trend_report_markdown(summaries, report_path)
     console.print(f"[green]Saved overview chart:[/green] {overview_path}")
     console.print(f"[green]Saved deals chart:[/green] {deals_path}")
+    console.print(f"[green]Saved trend report:[/green] {report_path}")
 
 
 @app.command("send-digest")
@@ -387,6 +393,41 @@ def cmd_send_digest(
         f"[bold]Daily Digest[/bold] -> {result.recipient} | Status: {result.status} | "
         f"Preview: {result.preview_path}"
     )
+
+
+@app.command("set-schedule")
+def cmd_set_schedule(
+    ctx: typer.Context,
+    site: str = typer.Option(..., "--site", "-s", help="Registered site name."),
+    interval_minutes: Optional[int] = typer.Option(
+        None, "--interval", "-i", min=1, help="Scrape interval in minutes."
+    ),
+    min_delay_seconds: Optional[float] = typer.Option(
+        None, "--delay", "-d", min=1.0, help="Minimum politeness delay in seconds (>= 1.0)."
+    ),
+    active: Optional[bool] = typer.Option(
+        None, "--active/--inactive", help="Enable or disable scheduled scraping for this site."
+    ),
+) -> None:
+    """Configure per-site APScheduler interval and politeness delay."""
+    cli_ctx = _get_ctx(ctx)
+    with session_scope(cli_ctx.session_factory) as session:
+        repo = PriceTrackerRepository(session)
+        updated = repo.update_site_schedule(
+            site_name=site.strip().lower(),
+            interval_minutes=interval_minutes,
+            min_delay_seconds=min_delay_seconds,
+            is_active=active,
+        )
+        if updated is None:
+            console.print(f"[red]Error:[/red] Site {site!r} not found.")
+            raise typer.Exit(code=1)
+        console.print(
+            f"[green]Updated schedule for {updated.name}:[/green] "
+            f"interval={updated.scrape_interval_minutes}m, "
+            f"min_delay={updated.min_delay_seconds:.1f}s, "
+            f"active={updated.is_active}"
+        )
 
 
 @app.command("run-scheduler")

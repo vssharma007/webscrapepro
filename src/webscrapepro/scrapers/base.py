@@ -68,6 +68,7 @@ class BaseScraper(ABC):
         backoff_base_seconds: float = 0.5,
         client_type: Literal["requests", "httpx"] = "requests",
         sleep_fn: Callable[[float], None] | None = None,
+        min_delay_seconds: float | None = None,
     ) -> None:
         self.rate_limiter = rate_limiter or DomainTokenBucketRateLimiter(min_delay_seconds=1.0)
         self.user_agent_pool = user_agent_pool or UserAgentPool()
@@ -76,6 +77,7 @@ class BaseScraper(ABC):
         self.backoff_base_seconds = float(backoff_base_seconds)
         self.client_type = client_type
         self._sleep = sleep_fn or time.sleep
+        self.min_delay_seconds = max(1.0, float(min_delay_seconds)) if min_delay_seconds is not None else None
         self._requests_session = requests.Session()
 
     @abstractmethod
@@ -99,7 +101,7 @@ class BaseScraper(ABC):
 
         last_exc: Exception | None = None
         for attempt in range(self.max_retries):
-            self.rate_limiter.acquire(url)
+            self.rate_limiter.acquire(url, override_delay=self.min_delay_seconds)
             headers = self.user_agent_pool.build_headers()
             logger.debug(
                 "Fetching %s [attempt %d/%d, client=%s, ua=%s]",

@@ -61,6 +61,7 @@ def test_cli_workflow_commands(tmp_path: Path, monkeypatch) -> None:
     assert r7.exit_code == 0
     assert (reports_dir / "overview_trends.png").exists()
     assert (reports_dir / "product_1_trend.png").exists()
+    assert (reports_dir / "trend_analysis_report.md").exists()
 
     r8 = runner.invoke(app, ["--db-url", db_url, "send-digest", "--email", "digest@example.com"])
     assert r8.exit_code == 0
@@ -87,3 +88,24 @@ def test_cli_workflow_commands(tmp_path: Path, monkeypatch) -> None:
     r10 = runner.invoke(app, ["--db-url", db_url, "run-scrape", "--product-id", "1"])
     assert r10.exit_code == 0
     assert "Succeeded: 1" in r10.stdout
+
+    r11 = runner.invoke(
+        app,
+        [
+            "--db-url",
+            db_url,
+            "set-schedule",
+            "--site",
+            "techmart",
+            "--interval",
+            "30",
+            "--delay",
+            "1.5",
+        ],
+    )
+    assert r11.exit_code == 0
+    assert "interval=30m" in r11.stdout
+    assert "min_delay=1.5s" in r11.stdout
+
+    r12 = runner.invoke(app, ["--db-url", db_url, "set-schedule", "--site", "missing-site", "--interval", "15"])
+    assert r12.exit_code == 1
