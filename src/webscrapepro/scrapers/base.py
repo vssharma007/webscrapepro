@@ -145,12 +145,18 @@ class BaseScraper(ABC):
         raise HTTPRequestError(f"Failed to fetch {url} after {self.max_retries} attempts: {last_exc}")
 
     def _perform_http_get(self, url: str, headers: dict[str, str]) -> tuple[int, str]:
+        is_loopback = (urlparse(url).hostname or "").lower() in {"127.0.0.1", "localhost", "::1"}
         if self.client_type == "httpx":
-            with httpx.Client(timeout=self.timeout, follow_redirects=True) as client:
+            with httpx.Client(
+                timeout=self.timeout,
+                follow_redirects=True,
+                trust_env=not is_loopback,
+            ) as client:
                 response = client.get(url, headers=headers)
                 return response.status_code, response.text
 
-        response = self._requests_session.get(url, headers=headers, timeout=self.timeout)
+        kwargs = {"proxies": {"http": "", "https": ""}} if is_loopback else {}
+        response = self._requests_session.get(url, headers=headers, timeout=self.timeout, **kwargs)
         return response.status_code, response.text
 
     @staticmethod
